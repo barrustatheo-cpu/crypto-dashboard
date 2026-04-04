@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f0f1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2a2a4a;
+        }
+        header h1 { font-size: 1.6rem; color: #f7931a; }
+        .header-right { display: flex; align-items: center; gap: 1.2rem; }
+        header button {
+            background: #f7931a;
+            color: #000;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        header button:hover { opacity: 0.85; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+
+        /* Top banners row */
+        .banners-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        @media (max-width: 900px) {
+            .banners-row { grid-template-columns: 1fr; }
+        }
+
+        /* Fear & Greed banner */
+        .fg-banner {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 1.2rem 1.8rem;
+            border: 1px solid #2a2a4a;
+        }
+        .fg-gauge {
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+        .fg-info h2 { font-size: 0.95rem; color: #aaa; margin-bottom: 0.2rem; }
+        .fg-info .fg-label { font-size: 1.3rem; font-weight: 700; }
+
+        /* Sentiment banner */
+        .sentiment-banner {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 1.2rem 1.8rem;
+            border: 1px solid #2a2a4a;
+        }
+        .sentiment-gauge {
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+        .sentiment-info h2 { font-size: 0.95rem; color: #aaa; margin-bottom: 0.2rem; }
+        .sentiment-info .sent-label { font-size: 1.3rem; font-weight: 700; }
+        .sentiment-info .sent-count { font-size: 0.8rem; color: #666; margin-top: 0.2rem; }
+
+        /* Anomaly alerts */
+        .anomaly-banner {
+            background: linear-gradient(135deg, #2a1020 0%, #1a1a2e 100%);
+            border: 1px solid #ff1744;
+            border-radius: 12px;
+            padding: 1.2rem 1.8rem;
+            margin-bottom: 1.5rem;
+        }
+        .anomaly-banner h2 {
+            font-size: 1.1rem;
+            color: #ff1744;
+            margin-bottom: 0.8rem;
+        }
+        .anomaly-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+        }
+        .anomaly-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .anomaly-pill.high {
+            background: rgba(255,23,68,0.15);
+            border: 1px solid rgba(255,23,68,0.4);
+            color: #ff1744;
+        }
+        .anomaly-pill.low {
+            background: rgba(255,167,38,0.15);
+            border: 1px solid rgba(255,167,38,0.4);
+            color: #ffa726;
+        }
+        .anomaly-pill .zscore-val {
+            background: rgba(255,255,255,0.1);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.78rem;
+        }
+
+        /* Price cards */
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .card {
+            background: #1a1a2e;
+            border-radius: 10px;
+            padding: 1.2rem;
+            border: 1px solid #2a2a4a;
+            transition: transform 0.15s;
+        }
+        .card:hover { transform: translateY(-2px); }
+        .card.anomaly-high { border-color: #ff1744; box-shadow: 0 0 12px rgba(255,23,68,0.2); }
+        .card.anomaly-low { border-color: #ffa726; box-shadow: 0 0 12px rgba(255,167,38,0.2); }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .card .symbol { font-size: 0.85rem; color: #888; }
+        .card .name { font-size: 1.1rem; font-weight: 600; margin: 0.3rem 0; }
+        .card .price { font-size: 1.3rem; color: #f7931a; font-weight: 700; }
+        .card .volume {
+            font-size: 0.8rem;
+            color: #777;
+            margin-top: 0.3rem;
+        }
+        .card .changes {
+            display: flex;
+            gap: 0.6rem;
+            margin-top: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .change-badge {
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            display: inline-block;
+        }
+        .change-badge.up { background: rgba(0,200,83,0.15); color: #00c853; }
+        .change-badge.down { background: rgba(255,23,68,0.15); color: #ff1744; }
+        .vol-alert {
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-top: 0.4rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            display: inline-block;
+        }
+        .vol-alert.high { background: rgba(255,23,68,0.2); color: #ff1744; }
+        .vol-alert.low { background: rgba(255,167,38,0.2); color: #ffa726; }
+
+        /* Sentiment badge on card */
+        .sent-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        /* Section titles */
+        .section-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #ccc;
+            margin: 2rem 0 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #2a2a4a;
+        }
+
+        /* Charts */
+        .chart-section { margin-bottom: 2rem; }
+        .chart-box {
+            background: #1a1a2e;
+            border-radius: 10px;
+            padding: 1rem;
+            border: 1px solid #2a2a4a;
+        }
+        .chart-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .chart-full {
+            margin-bottom: 1.5rem;
+        }
+        @media (max-width: 900px) {
+            .chart-row { grid-template-columns: 1fr; }
+            .fg-banner, .sentiment-banner { flex-direction: column; text-align: center; }
+        }
+
+        /* Headlines */
+        .headlines-box {
+            background: #1a1a2e;
+            border-radius: 10px;
+            padding: 1.2rem;
+            border: 1px solid #2a2a4a;
+            margin-bottom: 1.5rem;
+        }
+        .headline-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.8rem;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid #1f1f35;
+        }
+        .headline-item:last-child { border-bottom: none; }
+        .headline-score {
+            flex-shrink: 0;
+            width: 50px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.82rem;
+            padding: 0.3rem;
+            border-radius: 4px;
+        }
+        .headline-text {
+            font-size: 0.88rem;
+            line-height: 1.4;
+        }
+        .headline-source {
+            font-size: 0.72rem;
+            color: #666;
+            margin-top: 0.15rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1.5rem;
+            color: #555;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Crypto Dashboard</h1>
+        <div class="header-right">
+            <button onclick="refreshData()">Rafraichir</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Top banners: Fear & Greed + Overall Sentiment -->
+        <div class="banners-row">
+            {% if fear_greed %}
+            <div class="fg-banner">
+                <div class="fg-gauge" style="background: {{ fg_color }}22; color: {{ fg_color }}; border: 3px solid {{ fg_color }};">
+                    {{ fear_greed.value }}
+                </div>
+                <div class="fg-info">
+                    <h2>Fear & Greed Index</h2>
+                    <div class="fg-label" style="color: {{ fg_color }};">{{ fear_greed.label }}</div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if overall_sentiment %}
+            {% set os = overall_sentiment %}
+            {% set os_color = sentiment_color_fn(os.score) %}
+            <div class="sentiment-banner">
+                <div class="sentiment-gauge" style="background: {{ os_color }}22; color: {{ os_color }}; border: 3px solid {{ os_color }};">
+                    {{ "{:+.2f}".format(os.score) }}
+                </div>
+                <div class="sentiment-info">
+                    <h2>Sentiment Actualites</h2>
+                    <div class="sent-label" style="color: {{ os_color }};">{{ os.label }}</div>
+                    <div class="sent-count">{{ os.count }} articles analyses (CoinDesk + CoinTelegraph)</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Volume anomaly alerts -->
+        {% if anomalies %}
+        <div class="anomaly-banner">
+            <h2>Alertes volume anormal (z-score)</h2>
+            <div class="anomaly-list">
+                {% for a in anomalies %}
+                <div class="anomaly-pill {{ a.direction }}">
+                    <span>{{ a.symbol }} {{ a.name }}</span>
+                    <span class="zscore-val">z={{ a.zscore }}</span>
+                    <span>{% if a.direction == 'high' %}Volume anormalement eleve{% else %}Volume anormalement bas{% endif %}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Price cards -->
+        <div class="cards">
+            {% for coin in coins %}
+            {% set anomaly = none %}
+            {% for a in anomalies %}
+                {% if a.coin_id == coin.coin_id %}
+                    {% set anomaly = a %}
+                {% endif %}
+            {% endfor %}
+            <div class="card {% if anomaly %}anomaly-{{ anomaly.direction }}{% endif %}">
+                <div class="card-header">
+                    <div>
+                        <div class="symbol">{{ coin.symbol }}</div>
+                        <div class="name">{{ coin.name }}</div>
+                    </div>
+                    {% if coin.coin_id in coin_sentiments %}
+                    {% set cs = coin_sentiments[coin.coin_id] %}
+                    <span class="sent-badge" style="background: {{ cs.color }}22; color: {{ cs.color }}; border: 1px solid {{ cs.color }}44;">
+                        {{ cs.label }} ({{ cs.count }})
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="price">${{ "{:,.2f}".format(coin.price_usd) }}</div>
+                <div class="volume">Vol 24h: ${{ "{:,.0f}".format(coin.volume_24h or 0) }}</div>
+                {% if anomaly %}
+                <div class="vol-alert {{ anomaly.direction }}">
+                    {% if anomaly.direction == 'high' %}Volume +{{ anomaly.zscore }}σ au-dessus de la moyenne{% else %}Volume {{ anomaly.zscore }}σ en-dessous de la moyenne{% endif %}
+                </div>
+                {% endif %}
+                <div class="changes">
+                    {% set c1 = coin.change_1h or 0 %}
+                    {% set c24 = coin.change_24h or 0 %}
+                    {% set c7 = coin.change_7d or 0 %}
+                    <span class="change-badge {{ 'up' if c1 >= 0 else 'down' }}">
+                        1h: {{ "+" if c1 >= 0 else "" }}{{ "{:.2f}".format(c1) }}%
+                    </span>
+                    <span class="change-badge {{ 'up' if c24 >= 0 else 'down' }}">
+                        24h: {{ "+" if c24 >= 0 else "" }}{{ "{:.2f}".format(c24) }}%
+                    </span>
+                    <span class="change-badge {{ 'up' if c7 >= 0 else 'down' }}">
+                        7j: {{ "+" if c7 >= 0 else "" }}{{ "{:.2f}".format(c7) }}%
+                    </span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Charts -->
+        <div class="chart-section">
+            <div class="chart-box" style="margin-bottom: 1.5rem;">
+                <div id="priceChart"></div>
+            </div>
+            <div class="chart-row">
+                <div class="chart-box">
+                    <div id="mcapChart"></div>
+                </div>
+                <div class="chart-box">
+                    <div id="volumeChart"></div>
+                </div>
+            </div>
+            <div class="chart-row">
+                <div class="chart-box">
+                    <div id="changeChart"></div>
+                </div>
+                <div class="chart-box">
+                    <div id="fgChart"></div>
+                </div>
+            </div>
+
+            <!-- Sentiment section -->
+            <h3 class="section-title">Analyse de sentiment (RSS CoinDesk + CoinTelegraph)</h3>
+            <div class="chart-row">
+                <div class="chart-box">
+                    <div id="sentimentChart"></div>
+                </div>
+                <div class="headlines-box">
+                    <h3 style="font-size:1rem;color:#aaa;margin-bottom:0.8rem;">Titres les plus impactants</h3>
+                    {% for article in top_headlines %}
+                    <div class="headline-item">
+                        {% set sc = article.score %}
+                        {% set sc_color = sentiment_color_fn(sc) %}
+                        <div class="headline-score" style="background: {{ sc_color }}22; color: {{ sc_color }};">
+                            {{ "{:+.2f}".format(sc) }}
+                        </div>
+                        <div>
+                            <div class="headline-text">{{ article.title }}</div>
+                            <div class="headline-source">{{ article.source }}{% if article.coins %} — {{ article.coins | join(', ') }}{% endif %}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if not top_headlines %}
+                    <p style="color:#666;text-align:center;padding:1rem;">Aucun article recupere pour le moment.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Volume anomaly detection -->
+            <h3 class="section-title">Detection d'anomalies de volume (Z-Score)</h3>
+            <div class="chart-row">
+                <div class="chart-box">
+                    <div id="zscoreChart"></div>
+                </div>
+                <div class="chart-box" style="display:flex;align-items:center;justify-content:center;min-height:200px;">
+                    <div style="text-align:center;max-width:400px;">
+                        <p style="color:#aaa;font-size:0.95rem;line-height:1.6;">
+                            Le <strong style="color:#26c6da;">Z-Score</strong> mesure l'ecart du volume actuel par rapport a la moyenne 30 jours.<br><br>
+                            <span style="color:#ff1744;">|Z| &ge; 2.0</span> = anomalie detectee<br>
+                            <span style="color:#ff1744;">Z &gt; 0</span> = volume anormalement <strong>eleve</strong><br>
+                            <span style="color:#ffa726;">Z &lt; 0</span> = volume anormalement <strong>bas</strong><br><br>
+                            <span style="color:#666;font-size:0.85rem;">Z = (volume_actuel - moyenne) / ecart_type</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Volume history with anomalies -->
+            <h3 class="section-title">Historique des volumes 30j (barres rouges = anomalies)</h3>
+            <div class="chart-full chart-box" id="volHistContainer">
+                <div id="volHistChart"></div>
+            </div>
+
+            <!-- 30-day history per coin -->
+            <h3 class="section-title">Historique 30 jours par crypto</h3>
+            <div class="chart-full chart-box" id="history30dContainer">
+                <div id="history30dChart"></div>
+            </div>
+
+            <!-- Correlation heatmaps -->
+            <h3 class="section-title">Matrices de correlation (prix & volumes, rendements 30j)</h3>
+            <div class="chart-full chart-box" id="correlationContainer">
+                <div id="correlationChart"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Donnees fournies par CoinGecko, alternative.me, CoinDesk & CoinTelegraph &mdash; Mise a jour toutes les 5 min &bull; Sentiment toutes les 15 min
+    </footer>
+
+    <script>
+        const priceData = {{ price_chart | safe }};
+        const mcapData = {{ market_cap_chart | safe }};
+        const changeData = {{ change_chart | safe }};
+        const volumeData = {{ volume_chart | safe }};
+        const fgData = {{ fg_chart | safe }};
+        const corrData = {{ correlation_chart | safe }};
+        const hist30dData = {{ history_30d_chart | safe }};
+        const zscoreData = {{ zscore_chart | safe }};
+        const volHistData = {{ vol_history_chart | safe }};
+        const sentimentData = {{ sentiment_chart | safe }};
+
+        const layout = { margin: { t: 50, r: 30, b: 50, l: 70 } };
+
+        Plotly.newPlot('priceChart', priceData.data, { ...priceData.layout, ...layout }, { responsive: true });
+        Plotly.newPlot('mcapChart', mcapData.data, { ...mcapData.layout, ...layout }, { responsive: true });
+        Plotly.newPlot('changeChart', changeData.data, { ...changeData.layout, ...layout }, { responsive: true });
+        Plotly.newPlot('volumeChart', volumeData.data, { ...volumeData.layout, ...layout }, { responsive: true });
+
+        if (fgData.data && fgData.data.length) {
+            Plotly.newPlot('fgChart', fgData.data, { ...fgData.layout, ...layout }, { responsive: true });
+        }
+        if (sentimentData.data && sentimentData.data.length) {
+            Plotly.newPlot('sentimentChart', sentimentData.data, { ...sentimentData.layout, ...layout }, { responsive: true });
+        }
+        if (zscoreData.data && zscoreData.data.length) {
+            Plotly.newPlot('zscoreChart', zscoreData.data, { ...zscoreData.layout, ...layout }, { responsive: true });
+        }
+        if (volHistData.data && volHistData.data.length) {
+            Plotly.newPlot('volHistChart', volHistData.data, volHistData.layout, { responsive: true });
+        } else {
+            document.getElementById('volHistContainer').innerHTML = '<p style="text-align:center;color:#777;padding:2rem;">Historique des volumes en cours de chargement...</p>';
+        }
+        if (hist30dData.data && hist30dData.data.length) {
+            Plotly.newPlot('history30dChart', hist30dData.data, hist30dData.layout, { responsive: true });
+        } else {
+            document.getElementById('history30dContainer').innerHTML = '<p style="text-align:center;color:#777;padding:2rem;">Historique 30j en cours de chargement... Rechargez dans quelques instants.</p>';
+        }
+        if (corrData.data && corrData.data.length) {
+            Plotly.newPlot('correlationChart', corrData.data, corrData.layout, { responsive: true });
+        } else {
+            document.getElementById('correlationContainer').innerHTML = '<p style="text-align:center;color:#777;padding:2rem;">Donnees de correlation en cours de chargement...</p>';
+        }
+
+        async function refreshData() {
+            const btn = document.querySelector('header button');
+            btn.textContent = 'Chargement...';
+            btn.disabled = true;
+            try {
+                await fetch('/api/refresh', { method: 'POST' });
+                location.reload();
+            } catch (e) {
+                alert('Erreur lors du rafraichissement');
+                btn.textContent = 'Rafraichir';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
