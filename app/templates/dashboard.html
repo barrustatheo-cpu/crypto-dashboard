@@ -1,530 +1,759 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Crypto Dashboard</title>
+    <title>CryptoVision — Real-Time Analytics Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <style>
+        :root {
+            --bg-primary: #080b14;
+            --bg-card: rgba(16, 20, 38, 0.7);
+            --bg-card-solid: #101426;
+            --border: rgba(255,255,255,0.06);
+            --border-hover: rgba(255,255,255,0.12);
+            --accent: #f7931a;
+            --accent-glow: rgba(247,147,26,0.25);
+            --green: #00c853;
+            --red: #ff1744;
+            --yellow: #ffd600;
+            --cyan: #26c6da;
+            --purple: #ab47bc;
+            --text-primary: #e8eaf6;
+            --text-secondary: #8892b0;
+            --text-muted: #4a5568;
+            --glass-bg: rgba(16,20,38,0.55);
+            --glass-border: rgba(255,255,255,0.08);
+        }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', system-ui, sans-serif;
-            background: #0f0f1a;
-            color: #e0e0e0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
             min-height: 100vh;
+            overflow-x: hidden;
         }
-        header {
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-            padding: 1.5rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid #2a2a4a;
-        }
-        header h1 { font-size: 1.6rem; color: #f7931a; }
-        .header-right { display: flex; align-items: center; gap: 1.2rem; }
-        header button {
-            background: #f7931a;
-            color: #000;
-            border: none;
-            padding: 0.6rem 1.2rem;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: opacity 0.2s;
-        }
-        header button:hover { opacity: 0.85; }
-        .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
-
-        /* Top banners row */
-        .banners-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            margin-bottom: 1.5rem;
-        }
-        @media (max-width: 900px) {
-            .banners-row { grid-template-columns: 1fr; }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 20% 20%, rgba(247,147,26,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 40% at 80% 80%, rgba(38,198,218,0.04) 0%, transparent 50%);
+            pointer-events: none; z-index: 0;
         }
 
-        /* Fear & Greed banner */
-        .fg-banner {
+        /* ─── Live Ticker Bar ─── */
+        .ticker-bar {
+            background: rgba(16,20,38,0.9);
+            border-bottom: 1px solid var(--border);
+            overflow: hidden;
+            white-space: nowrap;
+            height: 32px;
             display: flex;
             align-items: center;
-            gap: 1.5rem;
-            background: #1a1a2e;
-            border-radius: 12px;
-            padding: 1.2rem 1.8rem;
-            border: 1px solid #2a2a4a;
+            position: relative;
         }
-        .fg-gauge {
-            width: 80px; height: 80px;
-            border-radius: 50%;
+        .ticker-track {
             display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.8rem;
-            font-weight: 800;
-            flex-shrink: 0;
+            gap: 2rem;
+            animation: ticker-scroll 40s linear infinite;
         }
-        .fg-info h2 { font-size: 0.95rem; color: #aaa; margin-bottom: 0.2rem; }
-        .fg-info .fg-label { font-size: 1.3rem; font-weight: 700; }
-
-        /* Sentiment banner */
-        .sentiment-banner {
-            display: flex;
-            align-items: center;
-            gap: 1.5rem;
-            background: #1a1a2e;
-            border-radius: 12px;
-            padding: 1.2rem 1.8rem;
-            border: 1px solid #2a2a4a;
-        }
-        .sentiment-gauge {
-            width: 80px; height: 80px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            font-weight: 800;
-            flex-shrink: 0;
-        }
-        .sentiment-info h2 { font-size: 0.95rem; color: #aaa; margin-bottom: 0.2rem; }
-        .sentiment-info .sent-label { font-size: 1.3rem; font-weight: 700; }
-        .sentiment-info .sent-count { font-size: 0.8rem; color: #666; margin-top: 0.2rem; }
-
-        /* Anomaly alerts */
-        .anomaly-banner {
-            background: linear-gradient(135deg, #2a1020 0%, #1a1a2e 100%);
-            border: 1px solid #ff1744;
-            border-radius: 12px;
-            padding: 1.2rem 1.8rem;
-            margin-bottom: 1.5rem;
-        }
-        .anomaly-banner h2 {
-            font-size: 1.1rem;
-            color: #ff1744;
-            margin-bottom: 0.8rem;
-        }
-        .anomaly-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.8rem;
-        }
-        .anomaly-pill {
+        .ticker-item {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-        .anomaly-pill.high {
-            background: rgba(255,23,68,0.15);
-            border: 1px solid rgba(255,23,68,0.4);
-            color: #ff1744;
-        }
-        .anomaly-pill.low {
-            background: rgba(255,167,38,0.15);
-            border: 1px solid rgba(255,167,38,0.4);
-            color: #ffa726;
-        }
-        .anomaly-pill .zscore-val {
-            background: rgba(255,255,255,0.1);
-            padding: 0.15rem 0.4rem;
-            border-radius: 4px;
-            font-size: 0.78rem;
-        }
-
-        /* Price cards */
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 1rem;
-            margin-bottom: 2rem;
-        }
-        .card {
-            background: #1a1a2e;
-            border-radius: 10px;
-            padding: 1.2rem;
-            border: 1px solid #2a2a4a;
-            transition: transform 0.15s;
-        }
-        .card:hover { transform: translateY(-2px); }
-        .card.anomaly-high { border-color: #ff1744; box-shadow: 0 0 12px rgba(255,23,68,0.2); }
-        .card.anomaly-low { border-color: #ffa726; box-shadow: 0 0 12px rgba(255,167,38,0.2); }
-        .card-header { display: flex; justify-content: space-between; align-items: flex-start; }
-        .card .symbol { font-size: 0.85rem; color: #888; }
-        .card .name { font-size: 1.1rem; font-weight: 600; margin: 0.3rem 0; }
-        .card .price { font-size: 1.3rem; color: #f7931a; font-weight: 700; }
-        .card .volume {
-            font-size: 0.8rem;
-            color: #777;
-            margin-top: 0.3rem;
-        }
-        .card .changes {
-            display: flex;
-            gap: 0.6rem;
-            margin-top: 0.5rem;
-            flex-wrap: wrap;
-        }
-        .change-badge {
-            font-size: 0.78rem;
-            font-weight: 600;
-            padding: 0.2rem 0.5rem;
-            border-radius: 4px;
-            display: inline-block;
-        }
-        .change-badge.up { background: rgba(0,200,83,0.15); color: #00c853; }
-        .change-badge.down { background: rgba(255,23,68,0.15); color: #ff1744; }
-        .vol-alert {
-            font-size: 0.75rem;
-            font-weight: 700;
-            margin-top: 0.4rem;
-            padding: 0.25rem 0.5rem;
-            border-radius: 4px;
-            display: inline-block;
-        }
-        .vol-alert.high { background: rgba(255,23,68,0.2); color: #ff1744; }
-        .vol-alert.low { background: rgba(255,167,38,0.2); color: #ffa726; }
-
-        /* Sentiment badge on card */
-        .sent-badge {
+            gap: 0.4rem;
             font-size: 0.72rem;
-            font-weight: 700;
-            padding: 0.2rem 0.5rem;
-            border-radius: 4px;
-            white-space: nowrap;
-        }
-
-        /* Section titles */
-        .section-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: #ccc;
-            margin: 2rem 0 1rem;
-            padding-bottom: 0.5rem;
-            border-bottom: 1px solid #2a2a4a;
-        }
-
-        /* Charts */
-        .chart-section { margin-bottom: 2rem; }
-        .chart-box {
-            background: #1a1a2e;
-            border-radius: 10px;
-            padding: 1rem;
-            border: 1px solid #2a2a4a;
-        }
-        .chart-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.5rem;
-            margin-bottom: 1.5rem;
-        }
-        .chart-full {
-            margin-bottom: 1.5rem;
-        }
-        @media (max-width: 900px) {
-            .chart-row { grid-template-columns: 1fr; }
-            .fg-banner, .sentiment-banner { flex-direction: column; text-align: center; }
-        }
-
-        /* Headlines */
-        .headlines-box {
-            background: #1a1a2e;
-            border-radius: 10px;
-            padding: 1.2rem;
-            border: 1px solid #2a2a4a;
-            margin-bottom: 1.5rem;
-        }
-        .headline-item {
-            display: flex;
-            align-items: flex-start;
-            gap: 0.8rem;
-            padding: 0.6rem 0;
-            border-bottom: 1px solid #1f1f35;
-        }
-        .headline-item:last-child { border-bottom: none; }
-        .headline-score {
+            font-weight: 500;
+            color: var(--text-secondary);
             flex-shrink: 0;
-            width: 50px;
-            text-align: center;
-            font-weight: 700;
-            font-size: 0.82rem;
-            padding: 0.3rem;
-            border-radius: 4px;
         }
-        .headline-text {
-            font-size: 0.88rem;
-            line-height: 1.4;
+        .ticker-item .sym { color: var(--accent); font-weight: 700; }
+        .ticker-item .price { font-family: 'JetBrains Mono', monospace; color: var(--text-primary); }
+        .ticker-item .chg { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+        .ticker-item .chg.up { color: var(--green); }
+        .ticker-item .chg.down { color: var(--red); }
+        .ticker-fade-l, .ticker-fade-r {
+            position: absolute; top: 0; bottom: 0; width: 40px; z-index: 2; pointer-events: none;
         }
-        .headline-source {
-            font-size: 0.72rem;
-            color: #666;
-            margin-top: 0.15rem;
+        .ticker-fade-l { left: 0; background: linear-gradient(90deg, var(--bg-primary), transparent); }
+        .ticker-fade-r { right: 0; background: linear-gradient(-90deg, var(--bg-primary), transparent); }
+        @keyframes ticker-scroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
         }
 
-        footer {
-            text-align: center;
-            padding: 1.5rem;
-            color: #555;
-            font-size: 0.85rem;
+        /* ─── SSE status dot ─── */
+        .live-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--green);
+            animation: pulse-dot 2s ease-in-out infinite;
+            display: inline-block;
         }
+        .live-dot.disconnected { background: var(--red); animation: none; }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,200,83,0.4); }
+            50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(0,200,83,0); }
+        }
+
+        /* ─── Header ─── */
+        header {
+            position: sticky; top: 0; z-index: 100;
+            backdrop-filter: blur(20px) saturate(180%);
+            background: rgba(8,11,20,0.82);
+            border-bottom: 1px solid var(--border);
+            padding: 0.9rem 2rem;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .logo { display: flex; align-items: center; gap: 0.6rem; }
+        .logo h1 {
+            font-size: 1.35rem; font-weight: 800;
+            background: linear-gradient(135deg, var(--accent) 0%, #ffd54f 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .logo .badge {
+            font-size: 0.6rem; font-weight: 600;
+            background: var(--accent); color: #000;
+            padding: 0.15rem 0.45rem; border-radius: 4px;
+            letter-spacing: 0.5px; text-transform: uppercase;
+        }
+        .header-actions { display: flex; align-items: center; gap: 1rem; }
+        .countdown { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .btn {
+            font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 600;
+            padding: 0.5rem 1.1rem; border-radius: 8px; border: none; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--accent), #e68a00); color: #000; }
+        .btn-primary:hover { box-shadow: 0 0 20px var(--accent-glow); transform: translateY(-1px); }
+        .btn-outline { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+        .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* ─── Navigation ─── */
+        nav {
+            position: sticky; top: 52px; z-index: 99;
+            backdrop-filter: blur(16px); background: rgba(8,11,20,0.7);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem; overflow-x: auto; scrollbar-width: none;
+        }
+        nav::-webkit-scrollbar { display: none; }
+        nav ul { list-style: none; display: flex; max-width: 1440px; margin: 0 auto; }
+        nav a {
+            display: block; padding: 0.7rem 1.1rem; font-size: 0.78rem; font-weight: 500;
+            color: var(--text-muted); text-decoration: none;
+            border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap;
+        }
+        nav a:hover { color: var(--text-primary); }
+        nav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .container { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+        }
+
+        /* ─── Banners ─── */
+        .banners { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+        .banner { display: flex; align-items: center; gap: 1.4rem; padding: 1.2rem 1.6rem; }
+        .gauge {
+            width: 72px; height: 72px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; flex-shrink: 0; position: relative;
+        }
+        .gauge::after {
+            content: ''; position: absolute; inset: -4px; border-radius: 50%;
+            border: 2px solid currentColor; opacity: 0.3;
+        }
+        .fg-gauge { font-size: 1.7rem; }
+        .sent-gauge { font-size: 1.1rem; }
+        .banner-info h2 {
+            font-size: 0.72rem; font-weight: 500; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.25rem;
+        }
+        .banner-info .label { font-size: 1.15rem; font-weight: 700; }
+        .banner-info .sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.15rem; }
+
+        /* ─── Anomaly alerts ─── */
+        .anomaly-banner {
+            background: linear-gradient(135deg, rgba(255,23,68,0.06), transparent);
+            border: 1px solid rgba(255,23,68,0.2); border-radius: 14px;
+            padding: 1rem 1.5rem; margin-bottom: 1.5rem;
+        }
+        .anomaly-banner h2 {
+            font-size: 0.82rem; font-weight: 600; color: var(--red); margin-bottom: 0.6rem;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .anomaly-pills { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+        .pill {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            padding: 0.35rem 0.8rem; border-radius: 6px; font-size: 0.78rem; font-weight: 600;
+        }
+        .pill.high { background: rgba(255,23,68,0.1); border: 1px solid rgba(255,23,68,0.3); color: var(--red); }
+        .pill.low { background: rgba(255,167,38,0.1); border: 1px solid rgba(255,167,38,0.3); color: #ffa726; }
+        .pill .z { background: rgba(255,255,255,0.06); padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.7rem; }
+
+        /* ─── Price cards ─── */
+        .cards {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 0.9rem; margin-bottom: 2rem;
+        }
+        .card { padding: 1.1rem 1.2rem; transition: all 0.25s cubic-bezier(0.4,0,0.2,1); }
+        .card:hover { transform: translateY(-3px); border-color: var(--border-hover); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+        .card.anomaly-high { border-color: rgba(255,23,68,0.3); }
+        .card.anomaly-low { border-color: rgba(255,167,38,0.3); }
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .card .sym { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; letter-spacing: 1px; }
+        .card .name { font-size: 1rem; font-weight: 600; margin: 0.15rem 0 0.4rem; }
+        .card .price { font-size: 1.3rem; font-weight: 800; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+        .card .vol { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem; }
+        .card .changes { display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; }
+        .cbadge { font-size: 0.7rem; font-weight: 600; padding: 0.15rem 0.4rem; border-radius: 4px; }
+        .cbadge.up { background: rgba(0,200,83,0.12); color: var(--green); }
+        .cbadge.down { background: rgba(255,23,68,0.12); color: var(--red); }
+        .vol-tag {
+            font-size: 0.68rem; font-weight: 700; margin-top: 0.35rem;
+            padding: 0.2rem 0.45rem; border-radius: 4px; display: inline-block;
+        }
+        .vol-tag.high { background: rgba(255,23,68,0.15); color: var(--red); }
+        .vol-tag.low { background: rgba(255,167,38,0.15); color: #ffa726; }
+        .sent-badge { font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 4px; white-space: nowrap; }
+
+        /* ─── Sections ─── */
+        .section { margin-bottom: 2.5rem; scroll-margin-top: 120px; }
+        .section-header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1rem; }
+        .section-header h3 { font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
+        .section-header .line { flex: 1; height: 1px; background: var(--border); }
+
+        .chart-box { padding: 1rem; margin-bottom: 1rem; }
+        .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+
+        /* ─── Risk table ─── */
+        .risk-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        .risk-table th {
+            text-align: left; padding: 0.7rem 1rem; font-size: 0.7rem; font-weight: 600;
+            color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px;
+            border-bottom: 1px solid var(--border);
+        }
+        .risk-table td { padding: 0.65rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .risk-table tr:hover td { background: rgba(255,255,255,0.02); }
+        .sharpe-good { color: var(--green); font-weight: 700; }
+        .sharpe-ok { color: var(--yellow); font-weight: 700; }
+        .sharpe-bad { color: var(--red); font-weight: 700; }
+
+        /* ─── Monte Carlo ─── */
+        .mc-controls {
+            display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;
+        }
+        .mc-controls select, .mc-controls input {
+            font-family: 'Inter', sans-serif; font-size: 0.82rem;
+            background: var(--bg-card-solid); color: var(--text-primary);
+            border: 1px solid var(--border); border-radius: 8px;
+            padding: 0.45rem 0.8rem; outline: none;
+        }
+        .mc-controls select:focus, .mc-controls input:focus { border-color: var(--accent); }
+        .mc-controls label { font-size: 0.75rem; color: var(--text-muted); }
+        .mc-metrics {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 0.7rem; margin-bottom: 1rem;
+        }
+        .mc-metric {
+            padding: 0.8rem; text-align: center;
+        }
+        .mc-metric .val {
+            font-size: 1.1rem; font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .mc-metric .lbl { font-size: 0.68rem; color: var(--text-muted); margin-top: 0.2rem; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* ─── Headlines ─── */
+        .headlines { padding: 1.2rem; }
+        .headlines h3 { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .hl-item { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .hl-item:last-child { border-bottom: none; }
+        .hl-score { flex-shrink: 0; width: 44px; text-align: center; font-weight: 700; font-size: 0.75rem; padding: 0.25rem; border-radius: 4px; }
+        .hl-text { font-size: 0.82rem; line-height: 1.45; }
+        .hl-src { font-size: 0.68rem; color: var(--text-muted); margin-top: 0.1rem; }
+
+        .zscore-explain { display: flex; align-items: center; justify-content: center; min-height: 200px; padding: 1.5rem; }
+        .zscore-explain p { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.7; text-align: center; max-width: 380px; }
+
+        /* ─── Footer ─── */
+        footer {
+            text-align: center; padding: 2rem 2rem 1.5rem;
+            color: var(--text-muted); font-size: 0.72rem;
+            border-top: 1px solid var(--border);
+        }
+        footer .ft-title { font-size: 0.82rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.3rem; }
+        footer a { color: var(--accent); text-decoration: none; }
+
+        /* ─── Animations ─── */
+        @keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+        .animate-in { animation: fadeInUp 0.5s cubic-bezier(0.4,0,0.2,1) both; }
+        .delay-1 { animation-delay: 0.05s; } .delay-2 { animation-delay: 0.1s; }
+
+        @media (max-width: 900px) {
+            .banners, .chart-row { grid-template-columns: 1fr; }
+            header { padding: 0.7rem 1rem; }
+            .container { padding: 1rem; }
+            .banner { flex-direction: column; text-align: center; }
+            .mc-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: #2a2a4a; border-radius: 3px; }
     </style>
 </head>
 <body>
+
+    <!-- ═══ LIVE TICKER BAR ═══ -->
+    <div class="ticker-bar">
+        <div class="ticker-fade-l"></div>
+        <div class="ticker-track" id="tickerTrack">
+            {% for coin in coins %}
+            {% set c24 = coin.change_24h or 0 %}
+            <span class="ticker-item">
+                <span class="sym">{{ coin.symbol }}</span>
+                <span class="price">${{ "{:,.2f}".format(coin.price_usd) }}</span>
+                <span class="chg {{ 'up' if c24 >= 0 else 'down' }}">{{ "+" if c24 >= 0 else "" }}{{ "{:.2f}".format(c24) }}%</span>
+            </span>
+            {% endfor %}
+            <!-- duplicate for seamless loop -->
+            {% for coin in coins %}
+            {% set c24 = coin.change_24h or 0 %}
+            <span class="ticker-item">
+                <span class="sym">{{ coin.symbol }}</span>
+                <span class="price">${{ "{:,.2f}".format(coin.price_usd) }}</span>
+                <span class="chg {{ 'up' if c24 >= 0 else 'down' }}">{{ "+" if c24 >= 0 else "" }}{{ "{:.2f}".format(c24) }}%</span>
+            </span>
+            {% endfor %}
+        </div>
+        <div class="ticker-fade-r"></div>
+    </div>
+
     <header>
-        <h1>Crypto Dashboard</h1>
-        <div class="header-right">
-            <button onclick="refreshData()">Rafraichir</button>
+        <div class="logo">
+            <h1>CryptoVision</h1>
+            <span class="badge">LIVE</span>
+            <span class="live-dot" id="sseDot" title="SSE connected"></span>
+        </div>
+        <div class="header-actions">
+            <span class="countdown" id="countdown">Auto-refresh in 5:00</span>
+            <button class="btn btn-outline" onclick="exportCSV()">Export CSV</button>
+            <button class="btn btn-primary" onclick="refreshData()">Refresh</button>
         </div>
     </header>
 
+    <nav>
+        <ul>
+            <li><a href="#overview" class="active">Overview</a></li>
+            <li><a href="#market">Market</a></li>
+            <li><a href="#technical">Technical Analysis</a></li>
+            <li><a href="#risk">Risk & Volatility</a></li>
+            <li><a href="#montecarlo">Monte Carlo VaR</a></li>
+            <li><a href="#sentiment">Sentiment</a></li>
+            <li><a href="#anomalies">Anomalies</a></li>
+            <li><a href="#correlation">Correlation</a></li>
+        </ul>
+    </nav>
+
     <div class="container">
-        <!-- Top banners: Fear & Greed + Overall Sentiment -->
-        <div class="banners-row">
-            {% if fear_greed %}
-            <div class="fg-banner">
-                <div class="fg-gauge" style="background: {{ fg_color }}22; color: {{ fg_color }}; border: 3px solid {{ fg_color }};">
-                    {{ fear_greed.value }}
+
+        <!-- ═══ OVERVIEW ═══ -->
+        <section id="overview" class="section animate-in">
+            <div class="banners">
+                {% if fear_greed %}
+                <div class="banner glass">
+                    <div class="gauge fg-gauge" style="color: {{ fg_color }};">{{ fear_greed.value }}</div>
+                    <div class="banner-info">
+                        <h2>Fear & Greed Index</h2>
+                        <div class="label" style="color: {{ fg_color }};">{{ fear_greed.label }}</div>
+                        <div class="sub">Source: alternative.me</div>
+                    </div>
                 </div>
-                <div class="fg-info">
-                    <h2>Fear & Greed Index</h2>
-                    <div class="fg-label" style="color: {{ fg_color }};">{{ fear_greed.label }}</div>
+                {% endif %}
+                {% if overall_sentiment %}
+                {% set os = overall_sentiment %}
+                {% set os_color = sentiment_color_fn(os.score) %}
+                <div class="banner glass">
+                    <div class="gauge sent-gauge" style="color: {{ os_color }};">{{ "{:+.2f}".format(os.score) }}</div>
+                    <div class="banner-info">
+                        <h2>News Sentiment</h2>
+                        <div class="label" style="color: {{ os_color }};">{{ os.label }}</div>
+                        <div class="sub">{{ os.count }} articles (CoinDesk + CoinTelegraph)</div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if anomalies %}
+            <div class="anomaly-banner animate-in delay-1">
+                <h2>Volume Anomaly Alerts</h2>
+                <div class="anomaly-pills">
+                    {% for a in anomalies %}
+                    <div class="pill {{ a.direction }}">
+                        <span>{{ a.symbol }} {{ a.name }}</span>
+                        <span class="z">z={{ a.zscore }}</span>
+                        <span>{% if a.direction == 'high' %}Unusually high{% else %}Unusually low{% endif %}</span>
+                    </div>
+                    {% endfor %}
                 </div>
             </div>
             {% endif %}
 
-            {% if overall_sentiment %}
-            {% set os = overall_sentiment %}
-            {% set os_color = sentiment_color_fn(os.score) %}
-            <div class="sentiment-banner">
-                <div class="sentiment-gauge" style="background: {{ os_color }}22; color: {{ os_color }}; border: 3px solid {{ os_color }};">
-                    {{ "{:+.2f}".format(os.score) }}
-                </div>
-                <div class="sentiment-info">
-                    <h2>Sentiment Actualites</h2>
-                    <div class="sent-label" style="color: {{ os_color }};">{{ os.label }}</div>
-                    <div class="sent-count">{{ os.count }} articles analyses (CoinDesk + CoinTelegraph)</div>
-                </div>
-            </div>
-            {% endif %}
-        </div>
-
-        <!-- Volume anomaly alerts -->
-        {% if anomalies %}
-        <div class="anomaly-banner">
-            <h2>Alertes volume anormal (z-score)</h2>
-            <div class="anomaly-list">
-                {% for a in anomalies %}
-                <div class="anomaly-pill {{ a.direction }}">
-                    <span>{{ a.symbol }} {{ a.name }}</span>
-                    <span class="zscore-val">z={{ a.zscore }}</span>
-                    <span>{% if a.direction == 'high' %}Volume anormalement eleve{% else %}Volume anormalement bas{% endif %}</span>
+            <div class="cards animate-in delay-2" id="priceCards">
+                {% for coin in coins %}
+                {% set anomaly = none %}
+                {% for a in anomalies %}{% if a.coin_id == coin.coin_id %}{% set anomaly = a %}{% endif %}{% endfor %}
+                <div class="card glass {% if anomaly %}anomaly-{{ anomaly.direction }}{% endif %}" data-coin="{{ coin.coin_id }}">
+                    <div class="card-top">
+                        <div>
+                            <div class="sym">{{ coin.symbol }}</div>
+                            <div class="name">{{ coin.name }}</div>
+                        </div>
+                        {% if coin.coin_id in coin_sentiments %}
+                        {% set cs = coin_sentiments[coin.coin_id] %}
+                        <span class="sent-badge" style="background:{{ cs.color }}15;color:{{ cs.color }};border:1px solid {{ cs.color }}30;">
+                            {{ cs.label }} ({{ cs.count }})
+                        </span>
+                        {% endif %}
+                    </div>
+                    <div class="price" data-field="price">${{ "{:,.2f}".format(coin.price_usd) }}</div>
+                    <div class="vol">Vol 24h: ${{ "{:,.0f}".format(coin.volume_24h or 0) }}</div>
+                    {% if anomaly %}
+                    <div class="vol-tag {{ anomaly.direction }}">
+                        {% if anomaly.direction == 'high' %}+{{ anomaly.zscore }}σ above avg{% else %}{{ anomaly.zscore }}σ below avg{% endif %}
+                    </div>
+                    {% endif %}
+                    <div class="changes">
+                        {% set c1 = coin.change_1h or 0 %}
+                        {% set c24 = coin.change_24h or 0 %}
+                        {% set c7 = coin.change_7d or 0 %}
+                        <span class="cbadge {{ 'up' if c1 >= 0 else 'down' }}">1h {{ "+" if c1 >= 0 else "" }}{{ "{:.2f}".format(c1) }}%</span>
+                        <span class="cbadge {{ 'up' if c24 >= 0 else 'down' }}">24h {{ "+" if c24 >= 0 else "" }}{{ "{:.2f}".format(c24) }}%</span>
+                        <span class="cbadge {{ 'up' if c7 >= 0 else 'down' }}">7d {{ "+" if c7 >= 0 else "" }}{{ "{:.2f}".format(c7) }}%</span>
+                    </div>
                 </div>
                 {% endfor %}
             </div>
-        </div>
-        {% endif %}
+        </section>
 
-        <!-- Price cards -->
-        <div class="cards">
-            {% for coin in coins %}
-            {% set anomaly = none %}
-            {% for a in anomalies %}
-                {% if a.coin_id == coin.coin_id %}
-                    {% set anomaly = a %}
-                {% endif %}
-            {% endfor %}
-            <div class="card {% if anomaly %}anomaly-{{ anomaly.direction }}{% endif %}">
-                <div class="card-header">
-                    <div>
-                        <div class="symbol">{{ coin.symbol }}</div>
-                        <div class="name">{{ coin.name }}</div>
-                    </div>
-                    {% if coin.coin_id in coin_sentiments %}
-                    {% set cs = coin_sentiments[coin.coin_id] %}
-                    <span class="sent-badge" style="background: {{ cs.color }}22; color: {{ cs.color }}; border: 1px solid {{ cs.color }}44;">
-                        {{ cs.label }} ({{ cs.count }})
-                    </span>
-                    {% endif %}
-                </div>
-                <div class="price">${{ "{:,.2f}".format(coin.price_usd) }}</div>
-                <div class="volume">Vol 24h: ${{ "{:,.0f}".format(coin.volume_24h or 0) }}</div>
-                {% if anomaly %}
-                <div class="vol-alert {{ anomaly.direction }}">
-                    {% if anomaly.direction == 'high' %}Volume +{{ anomaly.zscore }}σ au-dessus de la moyenne{% else %}Volume {{ anomaly.zscore }}σ en-dessous de la moyenne{% endif %}
-                </div>
-                {% endif %}
-                <div class="changes">
-                    {% set c1 = coin.change_1h or 0 %}
-                    {% set c24 = coin.change_24h or 0 %}
-                    {% set c7 = coin.change_7d or 0 %}
-                    <span class="change-badge {{ 'up' if c1 >= 0 else 'down' }}">
-                        1h: {{ "+" if c1 >= 0 else "" }}{{ "{:.2f}".format(c1) }}%
-                    </span>
-                    <span class="change-badge {{ 'up' if c24 >= 0 else 'down' }}">
-                        24h: {{ "+" if c24 >= 0 else "" }}{{ "{:.2f}".format(c24) }}%
-                    </span>
-                    <span class="change-badge {{ 'up' if c7 >= 0 else 'down' }}">
-                        7j: {{ "+" if c7 >= 0 else "" }}{{ "{:.2f}".format(c7) }}%
-                    </span>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-
-        <!-- Charts -->
-        <div class="chart-section">
-            <div class="chart-box" style="margin-bottom: 1.5rem;">
-                <div id="priceChart"></div>
+        <!-- ═══ MARKET ═══ -->
+        <section id="market" class="section">
+            <div class="section-header"><h3>Market Overview</h3><div class="line"></div></div>
+            <div class="chart-box glass"><div id="priceChart"></div></div>
+            <div class="chart-row">
+                <div class="chart-box glass"><div id="mcapChart"></div></div>
+                <div class="chart-box glass"><div id="dominanceChart"></div></div>
             </div>
             <div class="chart-row">
-                <div class="chart-box">
-                    <div id="mcapChart"></div>
-                </div>
-                <div class="chart-box">
-                    <div id="volumeChart"></div>
-                </div>
+                <div class="chart-box glass"><div id="changeChart"></div></div>
+                <div class="chart-box glass"><div id="volumeChart"></div></div>
             </div>
-            <div class="chart-row">
-                <div class="chart-box">
-                    <div id="changeChart"></div>
-                </div>
-                <div class="chart-box">
-                    <div id="fgChart"></div>
-                </div>
-            </div>
+            <div class="chart-box glass"><div id="fgChart"></div></div>
+        </section>
 
-            <!-- Sentiment section -->
-            <h3 class="section-title">Analyse de sentiment (RSS CoinDesk + CoinTelegraph)</h3>
+        <!-- ═══ TECHNICAL ANALYSIS ═══ -->
+        <section id="technical" class="section">
+            <div class="section-header"><h3>Technical Analysis — SMA(7) + Bollinger Bands(20, 2σ)</h3><div class="line"></div></div>
+            <div class="chart-box glass" id="taContainer"><div id="taChart"></div></div>
+        </section>
+
+        <!-- ═══ RISK & VOLATILITY ═══ -->
+        <section id="risk" class="section">
+            <div class="section-header"><h3>Risk & Volatility Metrics</h3><div class="line"></div></div>
             <div class="chart-row">
-                <div class="chart-box">
-                    <div id="sentimentChart"></div>
-                </div>
-                <div class="headlines-box">
-                    <h3 style="font-size:1rem;color:#aaa;margin-bottom:0.8rem;">Titres les plus impactants</h3>
+                <div class="chart-box glass"><div id="riskReturnChart"></div></div>
+                <div class="chart-box glass"><div id="volatilityChart"></div></div>
+            </div>
+            {% if risk_data %}
+            <div class="glass" style="padding:1rem;border-radius:14px;">
+                <table class="risk-table">
+                    <thead><tr><th>Asset</th><th>30d Return</th><th>Annualized Vol.</th><th>Sharpe Ratio</th><th>Risk Profile</th></tr></thead>
+                    <tbody>
+                        {% for r in risk_data %}
+                        <tr>
+                            <td style="font-weight:600;">{{ r.name }} <span style="color:var(--text-muted);font-size:0.72rem;">{{ r.symbol }}</span></td>
+                            <td><span class="{{ 'cbadge up' if r.return_30d >= 0 else 'cbadge down' }}">{{ "+" if r.return_30d >= 0 else "" }}{{ r.return_30d }}%</span></td>
+                            <td>{{ r.volatility }}%</td>
+                            <td><span class="{{ 'sharpe-good' if r.sharpe >= 0.5 else 'sharpe-ok' if r.sharpe >= -0.5 else 'sharpe-bad' }}">{{ r.sharpe }}</span></td>
+                            <td>
+                                {% if r.volatility > 80 %}<span style="color:var(--red);font-weight:600;">High Risk</span>
+                                {% elif r.volatility > 50 %}<span style="color:#ffa726;font-weight:600;">Moderate</span>
+                                {% else %}<span style="color:var(--cyan);font-weight:600;">Low Risk</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- ═══ MONTE CARLO SIMULATION ═══ -->
+        <section id="montecarlo" class="section">
+            <div class="section-header"><h3>Monte Carlo Simulation — Value at Risk (VaR)</h3><div class="line"></div></div>
+            <div class="mc-controls glass" style="padding:1rem;">
+                <label>Asset:</label>
+                <select id="mcCoin">
+                    {% for coin in coins %}
+                    <option value="{{ coin.coin_id }}">{{ coin.name }} ({{ coin.symbol }})</option>
+                    {% endfor %}
+                </select>
+                <label>Horizon:</label>
+                <select id="mcDays">
+                    <option value="7">7 days</option>
+                    <option value="14">14 days</option>
+                    <option value="30" selected>30 days</option>
+                    <option value="60">60 days</option>
+                    <option value="90">90 days</option>
+                </select>
+                <label>Simulations:</label>
+                <select id="mcSims">
+                    <option value="500">500</option>
+                    <option value="1000" selected>1,000</option>
+                    <option value="2000">2,000</option>
+                    <option value="5000">5,000</option>
+                </select>
+                <button class="btn btn-primary" onclick="runMonteCarlo()">Run Simulation</button>
+            </div>
+            <div class="mc-metrics" id="mcMetrics" style="display:none;">
+                <div class="mc-metric glass"><div class="val" id="mcVaR95" style="color:var(--red);">—</div><div class="lbl">VaR 95%</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcVaR99" style="color:#e6007a;">—</div><div class="lbl">VaR 99%</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcCVaR" style="color:var(--red);">—</div><div class="lbl">CVaR (ES) 95%</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcMedian" style="color:var(--cyan);">—</div><div class="lbl">Median Final Price</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcBest" style="color:var(--green);">—</div><div class="lbl">Best Case</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcWorst" style="color:var(--red);">—</div><div class="lbl">Worst Case</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcMu" style="color:var(--accent);">—</div><div class="lbl">Daily μ (%)</div></div>
+                <div class="mc-metric glass"><div class="val" id="mcSigma" style="color:var(--purple);">—</div><div class="lbl">Daily σ (%)</div></div>
+            </div>
+            <div class="chart-row">
+                <div class="chart-box glass" id="mcChartBox"><div id="mcChart" style="min-height:350px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:0.9rem;">Select an asset and click <strong style="margin-left:4px;">Run Simulation</strong></div></div>
+                <div class="chart-box glass" id="mcHistBox"><div id="mcHist" style="min-height:350px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:0.9rem;">VaR distribution will appear here</div></div>
+            </div>
+        </section>
+
+        <!-- ═══ SENTIMENT ═══ -->
+        <section id="sentiment" class="section">
+            <div class="section-header"><h3>News Sentiment Analysis</h3><div class="line"></div></div>
+            <div class="chart-row">
+                <div class="chart-box glass"><div id="sentimentChart"></div></div>
+                <div class="headlines glass">
+                    <h3>Top Headlines by Impact</h3>
                     {% for article in top_headlines %}
-                    <div class="headline-item">
+                    <div class="hl-item">
                         {% set sc = article.score %}
                         {% set sc_color = sentiment_color_fn(sc) %}
-                        <div class="headline-score" style="background: {{ sc_color }}22; color: {{ sc_color }};">
-                            {{ "{:+.2f}".format(sc) }}
-                        </div>
+                        <div class="hl-score" style="background:{{ sc_color }}18;color:{{ sc_color }};">{{ "{:+.2f}".format(sc) }}</div>
                         <div>
-                            <div class="headline-text">{{ article.title }}</div>
-                            <div class="headline-source">{{ article.source }}{% if article.coins %} — {{ article.coins | join(', ') }}{% endif %}</div>
+                            <div class="hl-text">{{ article.title }}</div>
+                            <div class="hl-src">{{ article.source }}{% if article.coins %} — {{ article.coins | join(', ') }}{% endif %}</div>
                         </div>
                     </div>
                     {% endfor %}
                     {% if not top_headlines %}
-                    <p style="color:#666;text-align:center;padding:1rem;">Aucun article recupere pour le moment.</p>
+                    <p style="color:var(--text-muted);text-align:center;padding:2rem 0;">No articles fetched yet. Data loads in background.</p>
                     {% endif %}
                 </div>
             </div>
+        </section>
 
-            <!-- Volume anomaly detection -->
-            <h3 class="section-title">Detection d'anomalies de volume (Z-Score)</h3>
+        <!-- ═══ ANOMALIES ═══ -->
+        <section id="anomalies" class="section">
+            <div class="section-header"><h3>Volume Anomaly Detection (Z-Score)</h3><div class="line"></div></div>
             <div class="chart-row">
-                <div class="chart-box">
-                    <div id="zscoreChart"></div>
-                </div>
-                <div class="chart-box" style="display:flex;align-items:center;justify-content:center;min-height:200px;">
-                    <div style="text-align:center;max-width:400px;">
-                        <p style="color:#aaa;font-size:0.95rem;line-height:1.6;">
-                            Le <strong style="color:#26c6da;">Z-Score</strong> mesure l'ecart du volume actuel par rapport a la moyenne 30 jours.<br><br>
-                            <span style="color:#ff1744;">|Z| &ge; 2.0</span> = anomalie detectee<br>
-                            <span style="color:#ff1744;">Z &gt; 0</span> = volume anormalement <strong>eleve</strong><br>
-                            <span style="color:#ffa726;">Z &lt; 0</span> = volume anormalement <strong>bas</strong><br><br>
-                            <span style="color:#666;font-size:0.85rem;">Z = (volume_actuel - moyenne) / ecart_type</span>
-                        </p>
-                    </div>
+                <div class="chart-box glass"><div id="zscoreChart"></div></div>
+                <div class="glass zscore-explain">
+                    <p>
+                        The <strong style="color:var(--cyan);">Z-Score</strong> measures how far the current 24h volume deviates from its 30-day mean.<br><br>
+                        <span style="color:var(--red);">|Z| ≥ 2.0</span> = anomaly detected<br>
+                        <span style="color:var(--red);">Z > 0</span> = abnormally <strong>high</strong> volume<br>
+                        <span style="color:#ffa726;">Z < 0</span> = abnormally <strong>low</strong> volume<br><br>
+                        <span style="color:var(--text-muted);font-size:0.78rem;">Z = (current_volume − mean) / std_dev</span>
+                    </p>
                 </div>
             </div>
+        </section>
 
-            <!-- Volume history with anomalies -->
-            <h3 class="section-title">Historique des volumes 30j (barres rouges = anomalies)</h3>
-            <div class="chart-full chart-box" id="volHistContainer">
-                <div id="volHistChart"></div>
-            </div>
+        <!-- ═══ CORRELATION ═══ -->
+        <section id="correlation" class="section">
+            <div class="section-header"><h3>Correlation Matrices — Price & Volume (30d Returns)</h3><div class="line"></div></div>
+            <div class="chart-box glass" id="correlationContainer"><div id="correlationChart"></div></div>
+        </section>
 
-            <!-- 30-day history per coin -->
-            <h3 class="section-title">Historique 30 jours par crypto</h3>
-            <div class="chart-full chart-box" id="history30dContainer">
-                <div id="history30dChart"></div>
-            </div>
-
-            <!-- Correlation heatmaps -->
-            <h3 class="section-title">Matrices de correlation (prix & volumes, rendements 30j)</h3>
-            <div class="chart-full chart-box" id="correlationContainer">
-                <div id="correlationChart"></div>
-            </div>
-        </div>
     </div>
 
     <footer>
-        Donnees fournies par CoinGecko, alternative.me, CoinDesk & CoinTelegraph &mdash; Mise a jour toutes les 5 min &bull; Sentiment toutes les 15 min
+        <div class="ft-title">CryptoVision Dashboard</div>
+        <p>
+            Built with FastAPI · Plotly · SQLite — Algorithms: Monte Carlo GBM, Bollinger Bands, RSI, Pearson Correlation, Z-Score Anomaly Detection<br>
+            Data: <a href="https://www.coingecko.com/" target="_blank">CoinGecko</a> ·
+            <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank">alternative.me</a> ·
+            CoinDesk · CoinTelegraph<br>
+            Prices: 5 min · Sentiment: 15 min · History: 1 hour · SSE stream: 30s
+        </p>
     </footer>
 
     <script>
-        const priceData = {{ price_chart | safe }};
-        const mcapData = {{ market_cap_chart | safe }};
-        const changeData = {{ change_chart | safe }};
-        const volumeData = {{ volume_chart | safe }};
-        const fgData = {{ fg_chart | safe }};
-        const corrData = {{ correlation_chart | safe }};
-        const hist30dData = {{ history_30d_chart | safe }};
-        const zscoreData = {{ zscore_chart | safe }};
-        const volHistData = {{ vol_history_chart | safe }};
-        const sentimentData = {{ sentiment_chart | safe }};
+        /* ─── Chart data from backend ─── */
+        const C = {
+            price: {{ price_chart | safe }},
+            mcap: {{ market_cap_chart | safe }},
+            change: {{ change_chart | safe }},
+            volume: {{ volume_chart | safe }},
+            fg: {{ fg_chart | safe }},
+            correlation: {{ correlation_chart | safe }},
+            zscore: {{ zscore_chart | safe }},
+            sentiment: {{ sentiment_chart | safe }},
+            dominance: {{ dominance_chart | safe }},
+            riskReturn: {{ risk_return_chart | safe }},
+            volatility: {{ volatility_chart | safe }},
+            ta: {{ ta_chart | safe }},
+        };
 
-        const layout = { margin: { t: 50, r: 30, b: 50, l: 70 } };
+        const plotCfg = { responsive: true, displayModeBar: false };
+        const base = { margin: { t: 50, r: 30, b: 50, l: 70 }, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)' };
 
-        Plotly.newPlot('priceChart', priceData.data, { ...priceData.layout, ...layout }, { responsive: true });
-        Plotly.newPlot('mcapChart', mcapData.data, { ...mcapData.layout, ...layout }, { responsive: true });
-        Plotly.newPlot('changeChart', changeData.data, { ...changeData.layout, ...layout }, { responsive: true });
-        Plotly.newPlot('volumeChart', volumeData.data, { ...volumeData.layout, ...layout }, { responsive: true });
-
-        if (fgData.data && fgData.data.length) {
-            Plotly.newPlot('fgChart', fgData.data, { ...fgData.layout, ...layout }, { responsive: true });
-        }
-        if (sentimentData.data && sentimentData.data.length) {
-            Plotly.newPlot('sentimentChart', sentimentData.data, { ...sentimentData.layout, ...layout }, { responsive: true });
-        }
-        if (zscoreData.data && zscoreData.data.length) {
-            Plotly.newPlot('zscoreChart', zscoreData.data, { ...zscoreData.layout, ...layout }, { responsive: true });
-        }
-        if (volHistData.data && volHistData.data.length) {
-            Plotly.newPlot('volHistChart', volHistData.data, volHistData.layout, { responsive: true });
-        } else {
-            document.getElementById('volHistContainer').innerHTML = '<p style="text-align:center;color:#777;padding:2rem;">Historique des volumes en cours de chargement...</p>';
-        }
-        if (hist30dData.data && hist30dData.data.length) {
-            Plotly.newPlot('history30dChart', hist30dData.data, hist30dData.layout, { responsive: true });
-        } else {
-            document.getElementById('history30dContainer').innerHTML = '<p style="text-align:center;color:#777;padding:2rem;">Historique 30j en cours de chargement... Rechargez dans quelques instants.</p>';
-        }
-        if (corrData.data && corrData.data.length) {
-            Plotly.newPlot('correlationChart', corrData.data, corrData.layout, { responsive: true });
-        } else {
-            document.getElementById('correlationContainer').innerHTML = '<p style="text-align:center;color:#777;padding:2rem;">Donnees de correlation en cours de chargement...</p>';
-        }
-
-        async function refreshData() {
-            const btn = document.querySelector('header button');
-            btn.textContent = 'Chargement...';
-            btn.disabled = true;
-            try {
-                await fetch('/api/refresh', { method: 'POST' });
-                location.reload();
-            } catch (e) {
-                alert('Erreur lors du rafraichissement');
-                btn.textContent = 'Rafraichir';
-                btn.disabled = false;
+        function renderChart(id, data, fallbackId) {
+            if (data && data.data && data.data.length) {
+                Plotly.newPlot(id, data.data, { ...data.layout, ...base }, plotCfg);
+            } else if (fallbackId) {
+                const el = document.getElementById(fallbackId);
+                if (el) el.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:2.5rem 0;">Loading data... Refresh shortly.</p>';
             }
         }
+
+        renderChart('priceChart', C.price);
+        renderChart('mcapChart', C.mcap);
+        renderChart('changeChart', C.change);
+        renderChart('volumeChart', C.volume);
+        renderChart('fgChart', C.fg);
+        renderChart('dominanceChart', C.dominance);
+        renderChart('riskReturnChart', C.riskReturn);
+        renderChart('volatilityChart', C.volatility);
+        renderChart('taChart', C.ta, 'taContainer');
+        renderChart('zscoreChart', C.zscore);
+        renderChart('sentimentChart', C.sentiment);
+        renderChart('correlationChart', C.correlation, 'correlationContainer');
+
+        /* ─── Auto-refresh countdown ─── */
+        let remaining = 300;
+        const countdownEl = document.getElementById('countdown');
+        setInterval(() => {
+            remaining--;
+            if (remaining <= 0) { location.reload(); return; }
+            const m = Math.floor(remaining / 60);
+            const s = remaining % 60;
+            countdownEl.textContent = `Auto-refresh in ${m}:${s.toString().padStart(2, '0')}`;
+        }, 1000);
+
+        /* ─── SSE — Server-Sent Events for real-time updates ─── */
+        function connectSSE() {
+            const dot = document.getElementById('sseDot');
+            const es = new EventSource('/api/stream');
+            es.onopen = () => { dot.classList.remove('disconnected'); dot.title = 'SSE connected'; };
+            es.onerror = () => { dot.classList.add('disconnected'); dot.title = 'SSE disconnected'; };
+            es.onmessage = (evt) => {
+                try {
+                    const coins = JSON.parse(evt.data);
+                    // Update ticker
+                    const track = document.getElementById('tickerTrack');
+                    const items = coins.map(c => {
+                        const chg = (c.change_24h || 0);
+                        const cls = chg >= 0 ? 'up' : 'down';
+                        const sign = chg >= 0 ? '+' : '';
+                        return `<span class="ticker-item"><span class="sym">${c.symbol}</span><span class="price">$${c.price_usd.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</span><span class="chg ${cls}">${sign}${chg.toFixed(2)}%</span></span>`;
+                    }).join('');
+                    track.innerHTML = items + items; // duplicate for loop
+
+                    // Update card prices
+                    coins.forEach(c => {
+                        const card = document.querySelector(`.card[data-coin="${c.coin_id}"]`);
+                        if (card) {
+                            const priceEl = card.querySelector('[data-field="price"]');
+                            if (priceEl) {
+                                const newText = '$' + c.price_usd.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+                                if (priceEl.textContent !== newText) {
+                                    priceEl.textContent = newText;
+                                    priceEl.style.transition = 'color 0.3s';
+                                    priceEl.style.color = '#26c6da';
+                                    setTimeout(() => { priceEl.style.color = ''; }, 800);
+                                }
+                            }
+                        }
+                    });
+                } catch(e) {}
+            };
+        }
+        connectSSE();
+
+        /* ─── Manual refresh ─── */
+        async function refreshData() {
+            const btn = document.querySelector('.btn-primary');
+            btn.textContent = 'Loading...'; btn.disabled = true;
+            try { await fetch('/api/refresh', { method: 'POST' }); location.reload(); }
+            catch (e) { alert('Refresh failed'); btn.textContent = 'Refresh'; btn.disabled = false; }
+        }
+
+        /* ─── CSV Export ─── */
+        function exportCSV() {
+            const coins = {{ coins | tojson | safe }};
+            if (!coins || !coins.length) { alert('No data'); return; }
+            const h = ['Name','Symbol','Price (USD)','Market Cap','Volume 24h','Change 1h %','Change 24h %','Change 7d %'];
+            const rows = coins.map(c => [c.name,c.symbol,c.price_usd,c.market_cap,c.volume_24h,(c.change_1h||0).toFixed(2),(c.change_24h||0).toFixed(2),(c.change_7d||0).toFixed(2)]);
+            const csv = h.join(',') + '\n' + rows.map(r => r.join(',')).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = 'cryptovision_' + new Date().toISOString().slice(0,10) + '.csv';
+            a.click();
+        }
+
+        /* ─── Monte Carlo ─── */
+        async function runMonteCarlo() {
+            const coin = document.getElementById('mcCoin').value;
+            const days = document.getElementById('mcDays').value;
+            const sims = document.getElementById('mcSims').value;
+            document.getElementById('mcChart').innerHTML = '<p style="color:var(--text-muted);">Running simulation...</p>';
+            document.getElementById('mcHist').innerHTML = '<p style="color:var(--text-muted);">Computing VaR...</p>';
+
+            try {
+                const res = await fetch(`/api/monte-carlo/${coin}?days=${days}&simulations=${sims}`);
+                const data = await res.json();
+                if (data.error) { alert(data.error); return; }
+
+                // Render charts
+                if (data.mc_chart) Plotly.newPlot('mcChart', data.mc_chart.data, { ...data.mc_chart.layout, ...base }, plotCfg);
+                if (data.var_chart) Plotly.newPlot('mcHist', data.var_chart.data, { ...data.var_chart.layout, ...base }, plotCfg);
+
+                // Show metrics
+                const m = data.metrics;
+                document.getElementById('mcMetrics').style.display = 'grid';
+                document.getElementById('mcVaR95').textContent = '$' + (m.var_95 || 0).toLocaleString('en-US', {maximumFractionDigits:0});
+                document.getElementById('mcVaR99').textContent = '$' + (m.var_99 || 0).toLocaleString('en-US', {maximumFractionDigits:0});
+                document.getElementById('mcCVaR').textContent = '$' + (m.cvar_95 || 0).toLocaleString('en-US', {maximumFractionDigits:0});
+                document.getElementById('mcMedian').textContent = '$' + (m.median_final || 0).toLocaleString('en-US', {maximumFractionDigits:2});
+                document.getElementById('mcBest').textContent = '$' + (m.best_case || 0).toLocaleString('en-US', {maximumFractionDigits:2});
+                document.getElementById('mcWorst').textContent = '$' + (m.worst_case || 0).toLocaleString('en-US', {maximumFractionDigits:2});
+                document.getElementById('mcMu').textContent = (m.daily_mu || 0).toFixed(4) + '%';
+                document.getElementById('mcSigma').textContent = (m.daily_sigma || 0).toFixed(4) + '%';
+            } catch(e) {
+                document.getElementById('mcChart').innerHTML = '<p style="color:var(--red);">Simulation failed. Try again.</p>';
+            }
+        }
+
+        /* ─── Active nav on scroll ─── */
+        const sections = document.querySelectorAll('section[id]');
+        const navLinks = document.querySelectorAll('nav a');
+        window.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(s => { if (window.scrollY >= s.offsetTop - 140) current = s.id; });
+            navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
+        });
     </script>
 </body>
 </html>
